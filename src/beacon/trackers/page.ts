@@ -77,8 +77,25 @@ export default class PageTracker extends BaseTracker {
     });
   }
 
-  // Makes the track event on page load wait for a short bit of time to make sure
-  // we're not blocking the main thread
-  waitForIt = () =>
-    new Promise((resolve) => setTimeout(resolve, PAGE_AUTOTRACK_DELAY));
+  waitForIt = (): Promise<void> => {
+    return new Promise((resolve) => {
+      const scheduleWhenIdle = () => {
+        if (typeof requestIdleCallback === 'function') {
+          requestIdleCallback(() => resolve(), {
+            timeout: PAGE_AUTOTRACK_DELAY,
+          });
+        } else {
+          setTimeout(resolve, 0);
+        }
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', scheduleWhenIdle, {
+          once: true,
+        });
+      } else {
+        scheduleWhenIdle();
+      }
+    });
+  };
 }

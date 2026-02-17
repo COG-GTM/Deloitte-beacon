@@ -13,6 +13,7 @@ import {
   fixPayload,
 } from '../../lib/jest';
 import PageTracker from '../page';
+import { PAGE_AUTOTRACK_DELAY } from '../../lib/constants';
 
 const trackerName = 'page';
 
@@ -23,11 +24,21 @@ describe('PageTracker', () => {
 
   beforeEach(() => {
     jest.useFakeTimers({ legacyFakeTimers: false });
+    (global as any).requestIdleCallback = jest.fn(
+      (cb: IdleRequestCallback, opts?: IdleRequestOptions) => {
+        return setTimeout(() => cb({} as IdleDeadline), 0);
+      }
+    );
+    (global as any).cancelIdleCallback = jest.fn((id: number) =>
+      clearTimeout(id)
+    );
   });
 
   afterEach(() => {
     jest.useRealTimers();
     jest.clearAllTimers();
+    delete (global as any).requestIdleCallback;
+    delete (global as any).cancelIdleCallback;
   });
 
   it('will load if enabled in config', async () => {
@@ -96,28 +107,68 @@ describe('PageTracker', () => {
     expect(recievedValue).toEqual(testcase.case.payload);
   });
 
-  it('waitForIt: delays execution by PAGE_AUTOTRACK_DELAY', async () => {
+  it('waitForIt: uses requestIdleCallback when available', async () => {
     const core = setupCore({ trackers: [trackerName] });
     const tracker = core.trackers.get(trackerName) as PageTracker;
 
     const waitPromise = tracker.waitForIt();
-    
-    // Should not resolve immediately
+
+    expect(global.requestIdleCallback).toHaveBeenCalledWith(
+      expect.any(Function),
+      { timeout: PAGE_AUTOTRACK_DELAY }
+    );
+
+    await jest.runAllTimersAsync();
+    await waitPromise;
+  });
+
+  it('waitForIt: falls back to setTimeout when requestIdleCallback unavailable', async () => {
+    delete (global as any).requestIdleCallback;
+
+    const core = setupCore({ trackers: [trackerName] });
+    const tracker = core.trackers.get(trackerName) as PageTracker;
+
+    const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+    const waitPromise = tracker.waitForIt();
+
+    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 0);
+
+    await jest.runAllTimersAsync();
+    await waitPromise;
+    setTimeoutSpy.mockRestore();
+  });
+
+  it('waitForIt: waits for DOMContentLoaded when document is loading', async () => {
+    const readyStateSpy = jest
+      .spyOn(document, 'readyState', 'get')
+      .mockReturnValue('loading' as DocumentReadyState);
+
+    const core = setupCore({ trackers: [trackerName] });
+    const tracker = core.trackers.get(trackerName) as PageTracker;
+
     let resolved = false;
-    waitPromise.then(() => {
+    const waitPromise = tracker.waitForIt().then(() => {
       resolved = true;
     });
 
-    // Fast-forward less than delay
-    jest.advanceTimersByTime(599);
-    await Promise.resolve(); // Allow promise to check
+    await jest.runAllTimersAsync();
     expect(resolved).toBe(false);
 
-    // Fast-forward to complete delay
-    jest.advanceTimersByTime(1);
+    document.dispatchEvent(new Event('DOMContentLoaded'));
     await jest.runAllTimersAsync();
     await waitPromise;
     expect(resolved).toBe(true);
+
+    readyStateSpy.mockRestore();
+  });
+
+  it('waitForIt: resolves immediately when document is already complete', async () => {
+    const core = setupCore({ trackers: [trackerName] });
+    const tracker = core.trackers.get(trackerName) as PageTracker;
+
+    const waitPromise = tracker.waitForIt();
+    await jest.runAllTimersAsync();
+    await waitPromise;
   });
 
   it('handleStates: overrides history.pushState and dispatches events', async () => {

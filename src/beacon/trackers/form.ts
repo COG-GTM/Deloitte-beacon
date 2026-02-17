@@ -11,24 +11,59 @@ import {
 import { Core } from '../core';
 
 export default class FormTracker extends BaseTracker {
+  private observer: MutationObserver | null = null;
+  private registeredForms = new Set<HTMLFormElement>();
+
   constructor(parent: (Window & typeof globalThis) | Document, core: Core) {
     super(parent, core, 'FormTracker');
   }
 
-  // When the page loads all form tags on the page will be registered for a submit even
   public async init() {
-    // For each link, register for click event
-
-    if (document.querySelectorAll('form').length === 0) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (this.observer) {
+      this.observer.disconnect();
     }
 
-    const forms: any = document.querySelectorAll('form');
+    this.registerForms(document.querySelectorAll('form'));
 
+    this.observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (node instanceof HTMLFormElement) {
+            this.registerSingleForm(node);
+          }
+          if (node instanceof HTMLElement) {
+            const nestedForms = node.querySelectorAll('form');
+            this.registerForms(nestedForms);
+          }
+        }
+      }
+    });
+
+    this.observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+  }
+
+  private registerForms(forms: NodeListOf<HTMLFormElement>) {
     for (const form of forms) {
-      registerEvent(form, 'submit', (event: any) => {
-        this.track(event);
-      });
+      this.registerSingleForm(form);
+    }
+  }
+
+  private registerSingleForm(form: HTMLFormElement) {
+    if (this.registeredForms.has(form)) return;
+    this.registeredForms.add(form);
+
+    registerEvent(form, 'submit', (event: any) => {
+      this.track(event);
+    });
+  }
+
+  public destroy() {
+    if (this.observer) {
+      this.observer.disconnect();
+      this.observer = null;
     }
   }
 

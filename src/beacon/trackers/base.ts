@@ -12,6 +12,7 @@ export default class BaseTracker {
 
   public track?(...props: any): void;
   public init?(): void;
+  public destroy?(): void;
 
   constructor(
     parent: (Window & typeof globalThis) | Document,
