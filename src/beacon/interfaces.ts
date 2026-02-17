@@ -53,6 +53,11 @@ export interface IConfigSettings {
     entityId: string[];
     entityProps: string[];
     properties: string[];
+    useIntelligentTiming: boolean;
+    idleCallbackTimeout: number;
+  };
+  form: {
+    useMutationObserver: boolean;
   };
   session: {
     log: boolean;

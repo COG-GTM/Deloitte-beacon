@@ -10,6 +10,9 @@ import {
   PAGE_META_PREFERENCE_ENTITY_ID,
   PAGE_META_PREFERENCE_ENTITY_PROPERTIES,
   PAGE_META_PREFERENCE_PROPERTIES,
+  PAGE_USE_INTELLIGENT_TIMING,
+  PAGE_IDLE_CALLBACK_TIMEOUT,
+  FORM_USE_MUTATION_OBSERVER,
   USER_STORE_NAME,
   ACTIVITY_QUEUE_STORE_NAME,
 } from './constants';
@@ -68,6 +71,11 @@ export function getDefaultSettings(
       entityId: PAGE_META_PREFERENCE_ENTITY_ID,
       entityProps: PAGE_META_PREFERENCE_ENTITY_PROPERTIES,
       properties: PAGE_META_PREFERENCE_PROPERTIES,
+      useIntelligentTiming: PAGE_USE_INTELLIGENT_TIMING,
+      idleCallbackTimeout: PAGE_IDLE_CALLBACK_TIMEOUT,
+    },
+    form: {
+      useMutationObserver: FORM_USE_MUTATION_OBSERVER,
     },
     user: {
       log: true,

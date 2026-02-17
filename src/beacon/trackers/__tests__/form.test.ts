@@ -12,6 +12,7 @@ import {
   setupMocks,
   fixPayload,
 } from '../../lib/jest';
+import FormTracker from '../form';
 
 const trackerName = 'form';
 
@@ -79,5 +80,89 @@ describe('FormTracker', () => {
     recievedValue = fixPayload(recievedValue, testcase.case.payload);
 
     expect(recievedValue).toEqual(testcase.case.payload);
+  });
+
+  it('uses MutationObserver when useMutationObserver is true', async () => {
+    const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.form.useMutationObserver = true;
+    const tracker = core.trackers.get(trackerName) as FormTracker;
+
+    const sendMock = jest.fn();
+    core.sendActivity = sendMock;
+
+    document.body.innerHTML =
+      '<form id="testForm"><input id="field" type="text" /><button id="submit" type="submit">Submit</button></form>';
+
+    await tracker.init();
+
+    const form = document.getElementById('testForm') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+
+    expect(sendMock).toHaveBeenCalled();
+  });
+
+  it('falls back to legacy delay when useMutationObserver is false', async () => {
+    jest.useFakeTimers({ legacyFakeTimers: false });
+
+    const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.form.useMutationObserver = false;
+    const tracker = core.trackers.get(trackerName) as FormTracker;
+
+    const sendMock = jest.fn();
+    core.sendActivity = sendMock;
+
+    document.body.innerHTML =
+      '<form id="testForm"><input id="field" type="text" /><button id="submit" type="submit">Submit</button></form>';
+
+    const initPromise = tracker.init();
+    await initPromise;
+
+    const form = document.getElementById('testForm') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+
+    expect(sendMock).toHaveBeenCalled();
+
+    jest.useRealTimers();
+  });
+
+  it('disconnectObservers cleans up formObserver', async () => {
+    const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.form.useMutationObserver = true;
+    const tracker = core.trackers.get(trackerName) as FormTracker;
+
+    document.body.innerHTML =
+      '<form id="testForm"><input type="text" /><button type="submit">Submit</button></form>';
+
+    await tracker.init();
+
+    tracker.disconnectObservers();
+  });
+
+  it('detects dynamically added forms via MutationObserver', async () => {
+    const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.form.useMutationObserver = true;
+    const tracker = core.trackers.get(trackerName) as FormTracker;
+
+    const sendMock = jest.fn();
+    core.sendActivity = sendMock;
+
+    document.body.innerHTML = '<div id="container"></div>';
+
+    await tracker.init();
+
+    const container = document.getElementById('container');
+    const newForm = document.createElement('form');
+    newForm.id = 'dynamicForm';
+    newForm.innerHTML =
+      '<input id="field" type="text" /><button type="submit">Submit</button>';
+    container?.appendChild(newForm);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    newForm.dispatchEvent(new Event('submit'));
+
+    expect(sendMock).toHaveBeenCalled();
+
+    tracker.disconnectObservers();
   });
 });

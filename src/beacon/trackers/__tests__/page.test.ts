@@ -13,6 +13,7 @@ import {
   fixPayload,
 } from '../../lib/jest';
 import PageTracker from '../page';
+import * as domUtils from '../../lib/dom-utils';
 
 const trackerName = 'page';
 
@@ -96,28 +97,80 @@ describe('PageTracker', () => {
     expect(recievedValue).toEqual(testcase.case.payload);
   });
 
-  it('waitForIt: delays execution by PAGE_AUTOTRACK_DELAY', async () => {
+  it('waitForIt: delays execution by PAGE_AUTOTRACK_DELAY when useIntelligentTiming is false', async () => {
     const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.page.useIntelligentTiming = false;
     const tracker = core.trackers.get(trackerName) as PageTracker;
 
     const waitPromise = tracker.waitForIt();
     
-    // Should not resolve immediately
     let resolved = false;
     waitPromise.then(() => {
       resolved = true;
     });
 
-    // Fast-forward less than delay
     jest.advanceTimersByTime(599);
-    await Promise.resolve(); // Allow promise to check
+    await Promise.resolve();
     expect(resolved).toBe(false);
 
-    // Fast-forward to complete delay
     jest.advanceTimersByTime(1);
     await jest.runAllTimersAsync();
     await waitPromise;
     expect(resolved).toBe(true);
+  });
+
+  it('uses waitForDOMReady when useIntelligentTiming is true', async () => {
+    const waitForDOMReadySpy = jest
+      .spyOn(domUtils, 'waitForDOMReady')
+      .mockResolvedValue();
+
+    const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.page.useIntelligentTiming = true;
+    const tracker = new PageTracker(window, core);
+
+    const sendMock = jest.fn();
+    core.sendActivity = sendMock;
+
+    await tracker.init();
+
+    expect(waitForDOMReadySpy).toHaveBeenCalled();
+    expect(sendMock).toHaveBeenCalled();
+
+    waitForDOMReadySpy.mockRestore();
+  });
+
+  it('falls back to waitForIt when useIntelligentTiming is false', async () => {
+    const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.page.useIntelligentTiming = false;
+    const tracker = new PageTracker(window, core);
+
+    const sendMock = jest.fn();
+    core.sendActivity = sendMock;
+
+    const initPromise = tracker.init();
+    await jest.runAllTimersAsync();
+    await initPromise;
+
+    expect(sendMock).toHaveBeenCalled();
+  });
+
+  it('disconnectObservers cleans up metaObserver', async () => {
+    const waitForDOMReadySpy = jest
+      .spyOn(domUtils, 'waitForDOMReady')
+      .mockResolvedValue();
+
+    const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.page.useIntelligentTiming = true;
+    const tracker = new PageTracker(window, core);
+
+    const sendMock = jest.fn();
+    core.sendActivity = sendMock;
+
+    await tracker.init();
+
+    tracker.disconnectObservers();
+
+    waitForDOMReadySpy.mockRestore();
   });
 
   it('handleStates: overrides history.pushState and dispatches events', async () => {
@@ -244,33 +297,54 @@ describe('PageTracker', () => {
     dispatchEventSpy.mockRestore();
   });
 
-  it('handleStates: locationchange event triggers track after delay', async () => {
+  it('handleStates: locationchange event triggers track after delay (legacy mode)', async () => {
     const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.page.useIntelligentTiming = false;
     const tracker = core.trackers.get(trackerName) as PageTracker;
 
     const sendMock = jest.fn();
     core.sendActivity = sendMock;
 
-    // Initialize tracker to set up state handlers
     const initPromise = tracker.init();
     await jest.runAllTimersAsync();
     await initPromise;
 
-    // Clear initial track call
     sendMock.mockClear();
 
-    // Manually dispatch locationchange event
     window.dispatchEvent(new Event('locationchange'));
 
-    // Should not track immediately
     expect(sendMock).not.toHaveBeenCalled();
 
-    // Fast-forward delay
     await jest.runAllTimersAsync();
 
-    // Now should track
     expect(sendMock).toHaveBeenCalled();
     expect(sendMock.mock.calls[0][0].event).toBe('PageViewed');
+  });
+
+  it('handleStates: locationchange uses waitForDOMReady when intelligent timing enabled', async () => {
+    const waitForDOMReadySpy = jest
+      .spyOn(domUtils, 'waitForDOMReady')
+      .mockResolvedValue();
+
+    const core = setupCore({ trackers: [trackerName] });
+    core.config.settings.page.useIntelligentTiming = true;
+    const tracker = new PageTracker(window, core);
+
+    const sendMock = jest.fn();
+    core.sendActivity = sendMock;
+
+    await tracker.init();
+
+    sendMock.mockClear();
+    waitForDOMReadySpy.mockClear();
+
+    window.dispatchEvent(new Event('locationchange'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(waitForDOMReadySpy).toHaveBeenCalled();
+
+    waitForDOMReadySpy.mockRestore();
   });
 
   it('handleStates: multiple locationchange events trigger multiple tracks', async () => {

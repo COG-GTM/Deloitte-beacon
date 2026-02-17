@@ -9,27 +9,64 @@ import {
   getPageProperties,
 } from '../lib/meta';
 import { Core } from '../core';
+import {
+  observeElementAdditions,
+  hasMutationObserverSupport,
+} from '../lib/dom-utils';
 
 export default class FormTracker extends BaseTracker {
+  private formObserver: MutationObserver | null = null;
+  private trackedForms: Set<Element> = new Set();
+
   constructor(parent: (Window & typeof globalThis) | Document, core: Core) {
     super(parent, core, 'FormTracker');
   }
 
-  // When the page loads all form tags on the page will be registered for a submit even
   public async init() {
-    // For each link, register for click event
+    const useMutationObserver =
+      this.core.config.settings.form.useMutationObserver;
 
-    if (document.querySelectorAll('form').length === 0) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-    }
-
-    const forms: any = document.querySelectorAll('form');
-
-    for (const form of forms) {
-      registerEvent(form, 'submit', (event: any) => {
-        this.track(event);
+    if (useMutationObserver && hasMutationObserverSupport()) {
+      this.attachToExistingForms();
+      this.formObserver = observeElementAdditions('form', (element) => {
+        this.attachToForm(element);
       });
+    } else {
+      if (document.querySelectorAll('form').length === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+
+      const forms: NodeListOf<Element> = document.querySelectorAll('form');
+
+      for (const form of forms) {
+        registerEvent(form, 'submit', (event: any) => {
+          this.track(event);
+        });
+      }
     }
+  }
+
+  private attachToExistingForms() {
+    const forms: NodeListOf<Element> = document.querySelectorAll('form');
+    for (const form of forms) {
+      this.attachToForm(form);
+    }
+  }
+
+  private attachToForm(form: Element) {
+    if (this.trackedForms.has(form)) return;
+    this.trackedForms.add(form);
+    registerEvent(form, 'submit', (event: any) => {
+      this.track(event);
+    });
+  }
+
+  public disconnectObservers() {
+    if (this.formObserver) {
+      this.formObserver.disconnect();
+      this.formObserver = null;
+    }
+    this.trackedForms.clear();
   }
 
   public track(event?: any) {

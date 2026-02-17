@@ -2,6 +2,9 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/
 
 export const PAGE_AUTOTRACK_DELAY = 600;
+export const PAGE_IDLE_CALLBACK_TIMEOUT = 2000;
+export const PAGE_USE_INTELLIGENT_TIMING = true;
+export const FORM_USE_MUTATION_OBSERVER = true;
 export const PAGE_META_PREFERENCE_EVENTNAME = ['title'];
 export const PAGE_META_PREFERENCE_ENTITY = ['entity'];
 export const PAGE_META_PREFERENCE_ENTITY_ID = ['entity-id'];
