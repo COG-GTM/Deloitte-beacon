@@ -28,6 +28,19 @@ jobs:
           npm ci
           npm run build
 
+      - name: Report Bundle Size (bytes)
+        run: |
+          SIZE=$(wc -c < dist/beacon.js)
+          GZIP_SIZE=$(gzip -c dist/beacon.js | wc -c)
+          echo "Bundle size (raw): $SIZE bytes"
+          echo "Bundle size (gzip): $GZIP_SIZE bytes"
+
+      - name: Check Bundle Size on PR
+        uses: andresz1/size-limit-action@dd67eb748d90bba94ccfb3de6e5ffa4fd1485a4c # v1.8.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          skip_step: build
+
       - name: Run Tests
         run: npm run pr:test
 

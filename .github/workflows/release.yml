@@ -34,6 +34,9 @@ jobs:
       - name: Build
         run: |
           npm run build --if-present
+      - name: Check Bundle Size
+        run: npm run size
+
       - name: PR and/or Publish
         id: changesets
         uses: changesets/action@e0145edc7d9d8679003495b11f87bd8ef63c0cba # v1.5.3

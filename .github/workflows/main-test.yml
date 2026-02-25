@@ -25,6 +25,16 @@ jobs:
           npm ci
           npm run build
 
+      - name: Report Bundle Size (bytes)
+        run: |
+          SIZE=$(wc -c < dist/beacon.js)
+          GZIP_SIZE=$(gzip -c dist/beacon.js | wc -c)
+          echo "Bundle size (raw): $SIZE bytes"
+          echo "Bundle size (gzip): $GZIP_SIZE bytes"
+
+      - name: Check Bundle Size
+        run: npm run size
+
       - name: Run Tests
         run: npm run test
 
