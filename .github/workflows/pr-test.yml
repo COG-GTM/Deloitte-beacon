@@ -36,7 +36,7 @@ jobs:
           echo "Bundle size (gzip): $GZIP_SIZE bytes"
 
       - name: Check Bundle Size on PR
-        uses: andresz1/size-limit-action@dd67eb748d90bba94ccfb3de6e5ffa4fd1485a4c # v1.8.0
+        uses: andresz1/size-limit-action@94bc357df29c36c8f8d50ea497c3e225c3c95d1d # v1.8.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           skip_step: build
