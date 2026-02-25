@@ -37,6 +37,7 @@ jobs:
 
       - name: Check Bundle Size on PR
         uses: andresz1/size-limit-action@94bc357df29c36c8f8d50ea497c3e225c3c95d1d # v1.8.0
+        continue-on-error: true # Gracefully degrade when base branch lacks size-limit config
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           skip_step: build
